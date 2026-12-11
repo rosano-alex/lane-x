@@ -1,10 +1,8 @@
 import type { Node } from "./node";
 import { LaneTypes } from "./lanetypes";
 
-// Safety valve for effects that keep scheduling each other forever.
 const MAX_ITERATIONS = 100;
 
-// Flush order: highest priority first.
 const LANE_ORDER: readonly number[] = [
   LaneTypes.SYNC,
   LaneTypes.USER,
@@ -34,11 +32,7 @@ export function schedule(node: Node) {
 const hasWork = (): boolean =>
   LANE_ORDER.some((lane) => (statusQueue[lane]?.length ?? 0) > 0);
 
-/**
- * Drains one queue. A node that throws must not stop the flush, or every
- * effect scheduled after it is lost. Errors that no ERROR handler caught are
- * reported and the remaining nodes still run.
- */
+// One throwing node must not drop the rest of the queue.
 function runQueue(queue: Node[]) {
   for (let i = 0; i < queue.length; i++) {
     const node = queue[i];
@@ -53,8 +47,6 @@ function runQueue(queue: Node[]) {
 }
 
 function flush() {
-  // Effects can schedule more effects, so keep running phases until the
-  // queues drain. Capped to stop runaway cyclic effects.
   let iterations = 0;
   do {
     for (const lane of LANE_ORDER) {
@@ -65,8 +57,7 @@ function flush() {
   } while (hasWork() && iterations < MAX_ITERATIONS);
 
   if (hasWork()) {
-    // Hit the cap with work still pending: keep flushing on a fresh
-    // microtask instead of leaving it queued with no one to drain it.
+    // Stopped at the cap with work left over; come back for it.
     queueMicrotask(flush);
   } else {
     flushing = false;

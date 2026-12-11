@@ -8,7 +8,6 @@ export class EffectNode implements Node {
   fn: () => void;
   lane: number;
   flags = NodeFlags.DIRTY;
-  // Scope that was active when the effect was created; used to route errors.
   private readonly scope: Scope | null;
 
   constructor(fn: () => void, lane: number = LaneTypes.USER) {
@@ -40,8 +39,6 @@ export class EffectNode implements Node {
     try {
       this.fn();
     } catch (error) {
-      // Hand the error to an ERROR handler on the owning scope chain if one
-      // exists; otherwise rethrow so the scheduler records it.
       if (this.scope && this.scope.hasHandler(ERROR)) {
         this.scope.perform(ERROR, error as Error);
       } else {
@@ -49,8 +46,7 @@ export class EffectNode implements Node {
       }
     } finally {
       setObserver(prev);
-      // Always clear these, even when fn() threw. Otherwise the effect stays
-      // QUEUED forever and mark() never reschedules it.
+      // Clear even on throw, or the effect is stuck QUEUED and never reruns.
       this.flags &= ~(NodeFlags.DIRTY | NodeFlags.QUEUED);
     }
   }

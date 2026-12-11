@@ -15,24 +15,18 @@ export type EffectHandler<T = any, R = void> = (
   resume: (value: R) => void,
 ) => void;
 
-// Built-in effect keys
-
-/** Fired when an EffectNode throws. Install a handler to catch without crashing the graph. */
+/** Raised when an effect throws. Install a handler to catch it. */
 export const ERROR = defineEffect<Error, void>("error");
 
-/** Fired when a scope is about to be disposed. */
+/** Raised just before a scope is disposed. */
 export const DISPOSE = defineEffect<Scope, void>("dispose");
 
-/** Wraps a batch of pulse writes into an atomic unit. */
+/** Groups pulse writes into one unit. */
 export const TRANSACTION = defineEffect<() => void, void>("transaction");
 
 /**
- * Ownership and algebraic-effect-handler boundary for reactive nodes.
- *
- * Every node created inside scope.run() is owned by that scope and torn
- * down recursively when it's disposed. Scopes also host effect handlers:
- * when perform(key, payload) is called, the runtime walks up the scope
- * tree until it finds a matching handler.
+ * Owns the nodes created inside it and disposes them together. Scopes also
+ * hold effect handlers; perform() walks up the tree to find one.
  */
 export class Scope {
   parent: Scope | null;
@@ -135,7 +129,7 @@ export class Scope {
         this.perform(DISPOSE, this);
       }
     } catch {
-      // No DISPOSE handler bound — that's fine, it's optional.
+      // No DISPOSE handler is fine; it's optional.
     }
 
     for (const child of [...this.children]) {
@@ -146,8 +140,7 @@ export class Scope {
       if ("dispose" in node && typeof node.dispose === "function") {
         (node as { dispose(): void }).dispose();
       } else if ("observers" in node) {
-        // PulseNodes have no dispose() of their own — just drop their
-        // observers so they stop notifying once this scope is gone.
+        // Pulses have no dispose(), so clear their observers instead.
         (node as unknown as PulseNode<any>).observers.length = 0;
       }
     }
@@ -157,7 +150,7 @@ export class Scope {
       try {
         fn();
       } catch {
-        // One cleanup throwing shouldn't stop the rest from running.
+        // Keep running the other cleanups if one throws.
       }
     }
     this.cleanups.length = 0;

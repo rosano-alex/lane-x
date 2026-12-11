@@ -1,6 +1,3 @@
-// Regression tests: an effect that throws must not stall the scheduler,
-// must not leave itself stuck in the QUEUED state, and must reach an
-// ERROR handler when one is installed on its scope.
 
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { PulseNode } from "../pulse";
@@ -29,10 +26,8 @@ describe("scheduler error handling", () => {
     source.set(1);
     await tick();
 
-    // The second effect still ran for the write that broke the first one.
     expect(seen).toEqual([0, 1]);
 
-    // The scheduler must still be alive for later writes.
     source.set(2);
     await tick();
     expect(seen).toEqual([0, 1, 2]);
@@ -52,8 +47,6 @@ describe("scheduler error handling", () => {
     await tick();
     expect(runs).toBe(2);
 
-    // Previously the effect stayed QUEUED after throwing, so mark() never
-    // rescheduled it. It must run again on the next change.
     source.set(2);
     await tick();
     expect(runs).toBe(3);

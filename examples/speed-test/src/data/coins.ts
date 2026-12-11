@@ -18,7 +18,7 @@ export const TICKERS = [
 
 export const SECTORS = ['L1', 'DeFi', 'L2', 'Meme', 'AI'];
 export const SECTOR_SIZE = 20;
-export const COIN_COUNT = TICKERS.length; // 100
+export const COIN_COUNT = TICKERS.length;
 
 export function getInitialPrices(): number[] {
   return TICKERS.map(() => +(80 + Math.random() * 920).toFixed(2));

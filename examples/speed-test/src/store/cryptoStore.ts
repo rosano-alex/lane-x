@@ -4,11 +4,11 @@ import type { Tick } from '../data/feed';
 
 const initial = getInitialPrices();
 
-// One pulse per coin — the source of truth for lane-x rendering
+// One pulse per coin.
 export const pricePulses: PulseNode<number>[] = initial.map(p => new PulseNode(p));
 export const prevPulses:  PulseNode<number>[] = initial.map(p => new PulseNode(p));
 
-// Sector averages derived lazily from coin pulses
+// Sector averages, computed lazily from the coin pulses.
 export const sectorAvgs: ComputedNode<number>[] = SECTORS.map((_, i) =>
   new ComputedNode(() => {
     let sum = 0;
@@ -19,7 +19,7 @@ export const sectorAvgs: ComputedNode<number>[] = SECTORS.map((_, i) =>
   })
 );
 
-// Portfolio total — recomputes only when any price changes
+// Portfolio total.
 export const portfolioTotal = new ComputedNode<number>(() =>
   pricePulses.reduce((s, p) => s + p.get(), 0)
 );

@@ -20,13 +20,7 @@ export type BridgeMessage =
   | { type: "ping"; timestamp: number }
   | { type: "pong"; timestamp: number };
 
-/**
- * Local proxy for a PulseNode that lives on another runtime.
- *
- * Reads return the locally cached value kept in sync via 'update' messages.
- * Writes send a 'set' message to the owning side — the local value is only
- * updated when the remote confirms via an 'update' message.
- */
+/** Mirror of a pulse on the other side of the bridge. Writes wait for the remote to confirm. */
 export class RemotePulse<T> extends PulseNode<T> {
   private bridge: GraphBridge;
   readonly remoteId: string;
@@ -46,10 +40,7 @@ export class RemotePulse<T> extends PulseNode<T> {
     this.bridge.send({ type: "set", id: this.remoteId, value: next });
   }
 
-  /**
-   * Updates the local value immediately AND sends the write to the remote.
-   * Use when you need responsive UI and can tolerate brief inconsistency.
-   */
+  /** Updates the local value right away, then sends the write to the remote. */
   setOptimistic(next: T) {
     super.set(next);
 
@@ -68,13 +59,7 @@ export class RemotePulse<T> extends PulseNode<T> {
   }
 }
 
-/**
- * Local proxy for a ComputedNode that lives on another runtime.
- *
- * The computation runs on the remote side; only the result is mirrored
- * locally via 'update' messages. Backed by a PulseNode so it participates
- * in the local reactive graph like any other dependency.
- */
+/** Mirror of a remote computed. Results arrive as messages and are stored in a local pulse. */
 export class RemoteComputed<T> {
   private bridge: GraphBridge;
   readonly remoteId: string;
@@ -101,13 +86,7 @@ export class RemoteComputed<T> {
   }
 }
 
-/**
- * Connects two runtimes and synchronizes reactive graph nodes between them
- * via a MessagePort.
- *
- * expose() makes a local node visible to the remote side. proxyPulse() /
- * proxyComputed() create local mirrors of nodes the remote has exposed.
- */
+/** Keeps reactive nodes in sync across a MessagePort. */
 export class GraphBridge {
   private port: MessagePort;
 
@@ -156,8 +135,7 @@ export class GraphBridge {
 
     this.send({ type: "expose", id, value, kind, version });
 
-    // EffectNode runs fn() immediately on construction. Suppress the first
-    // run — the 'expose' above already sent the initial value.
+    // The effect runs once on construction. Skip that run, since expose() already sent the value.
     let firstRun = true;
     const effect = new EffectNode(() => {
       const currentValue = isPulse
@@ -361,13 +339,7 @@ export class GraphBridge {
   }
 }
 
-/**
- * Call this in a Web Worker to receive the MessagePort and initialize the bridge.
- *   createWorkerBridge((bridge) => {
- *     const count = bridge.proxyPulse<number>('count')
- *     bridge.expose('result', new ComputedNode(() => heavyComputation(count.get())))
- *   })
- */
+/** Call inside a worker. Waits for the port from connectWorker() and sets up the bridge. */
 export function createWorkerBridge(setup: (bridge: GraphBridge) => void): void {
   const workerScope = globalThis as unknown as DedicatedWorkerGlobalScope;
 
@@ -379,13 +351,7 @@ export function createWorkerBridge(setup: (bridge: GraphBridge) => void): void {
   };
 }
 
-/**
- * Sets up a bridge on the main thread by creating a MessageChannel and
- * sending one port to the worker.
- *
- *   const bridge = connectWorker(new Worker('worker.js'))
- *   bridge.expose('count', countPulse)
- */
+/** Main-thread side: opens a MessageChannel, hands one port to the worker, and returns the bridge. */
 export function connectWorker(worker: Worker): GraphBridge {
   const channel = new MessageChannel();
   worker.postMessage({ port: channel.port2 }, [channel.port2]);

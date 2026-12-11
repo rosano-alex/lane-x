@@ -6,7 +6,7 @@ import CoinCard from './CoinCard';
 import { sectorAvgs, portfolioTotal } from '../../store/cryptoStore';
 import { TICKERS, SECTORS } from '../../data/coins';
 
-// Reactive sector badge — re-renders only when its sector avg changes
+// Re-renders only when its sector average changes.
 function SectorBadge({ index }: { index: number }) {
   const avg = useComputed(() => sectorAvgs[index].get());
   return (
@@ -17,13 +17,13 @@ function SectorBadge({ index }: { index: number }) {
   );
 }
 
-// Reactive total — re-renders only when portfolio total changes
+// Re-renders only when the total changes.
 function PortfolioTotal() {
   const total = useComputed(() => portfolioTotal.get());
   return <Typography variant="h6" fontWeight={700} color="text.primary">${total.toFixed(0)}</Typography>;
 }
 
-// LaneXPanel itself never re-renders after mount — all reactivity is in children
+// The panel never re-renders; its children do.
 export default function LaneXPanel() {
   return (
     <Box>

@@ -24,10 +24,7 @@ export function usePulse<T>(pulse: PulseNode<T>): T {
   return pulse.get();
 }
 
-/**
- * Creates a memoized value inside a React component and re-renders
- * whenever any of its reactive dependencies change.
- */
+/** Derives a value inside a component and re-renders when its dependencies change. */
 export function useComputed<T>(fn: () => T): T {
   const node = useMemo(() => new ComputedNode(fn), []);
 
@@ -45,11 +42,7 @@ export function useComputed<T>(fn: () => T): T {
   return node.get();
 }
 
-/**
- * Renders inside a reactive context so any pulses read during render
- * trigger a re-render on change. Most components should reach for
- * `observer()` instead — use this directly when you need finer control.
- */
+/** Tracks the pulses read during render and re-renders when they change. */
 export function useObserver(
   render: () => React.ReactElement | null,
 ): React.ReactElement | null {
@@ -58,8 +51,7 @@ export function useObserver(
   const effectRef = useRef<EffectNode | null>(null);
 
   if (!effectRef.current) {
-    // React forbids state updates during render, so ignore the effect's
-    // first run (which fires synchronously as setObserver subscribes it).
+    // The first run happens during render, where React forbids state updates.
     let mounted = false;
     effectRef.current = new EffectNode(() => {
       if (mounted) forceUpdate((v) => v + 1);
@@ -78,7 +70,7 @@ export function useObserver(
 
   const effect = effectRef.current as Node;
 
-  // Save/restore prevObserver so nested useObserver calls don't orphan the outer context.
+  // Restore the previous observer so nested renders don't break the outer one.
   const prevObserver = activeObserver;
   setObserver(effect);
 
@@ -93,10 +85,7 @@ export function useObserver(
   return result;
 }
 
-/**
- * Runs a reactive side-effect that automatically re-executes whenever its
- * pulse dependencies change. No dependency array needed.
- */
+/** Runs a side effect that reruns when the pulses it reads change. */
 export function useEffectPulse(fn: () => void) {
   useEffect(() => {
     const effect = new EffectNode(fn);
@@ -105,8 +94,7 @@ export function useEffectPulse(fn: () => void) {
 }
 
 
-//   Creates a Scope tied to the component's lifecycle.
-//   All reactive nodes created inside the scope are disposed on unmount.
+/** Creates a scope that is disposed when the component unmounts. */
 
 export function useScope(): Scope {
   const scopeRef = useRef<Scope | null>(null);
@@ -127,11 +115,7 @@ export function useScope(): Scope {
   return scopeRef.current!;
 }
 
-/**
- * Same as React's useTransition, implemented with concurrent lanes.
- * Pulse writes inside startTransition() are buffered and committed after the
- * callback completes. isPending is true while a transition is in flight.
- */
+/** Like React's useTransition, but for pulse writes. Writes wait in a lane and commit after the callback. */
 export function useLaneXTransition(): [boolean, (fn: () => void) => void] {
   const [isPending, setIsPending] = useState(false);
   const laneRef = useRef<Lane | null>(null);
@@ -148,7 +132,7 @@ export function useLaneXTransition(): [boolean, (fn: () => void) => void] {
 
     lane.run(fn);
 
-    // Commit on the next microtask so React can render the pending state first.
+    // Commit on the next microtask so React paints the pending state first.
     Promise.resolve().then(() => {
       if (laneRef.current === lane && lane.status === "active") {
         lane.commit();
@@ -169,10 +153,7 @@ export function useLaneXTransition(): [boolean, (fn: () => void) => void] {
   return [isPending, startTransition];
 }
 
-/**
- * Creates a concurrent lane tied to the component's lifecycle.
- * The lane is aborted on unmount if still active.
- */
+/** Creates a lane that is aborted when the component unmounts. */
 export function useLane(priority: Priority = "transition"): Lane {
   const laneRef = useRef<Lane | null>(null);
 

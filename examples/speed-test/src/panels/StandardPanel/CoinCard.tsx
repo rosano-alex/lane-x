@@ -9,10 +9,9 @@ interface Props {
   prev: number;
 }
 
-// Deliberately NO React.memo — demonstrates that standard React re-renders
-// every cell whenever the top-level prices array changes.
+// No React.memo on purpose: every cell re-renders when prices changes.
 export default function CoinCard({ ticker, price, prev }: Props) {
-  counters.standard++; // track this render
+  counters.standard++;
 
   const pct = prev === 0 ? 0 : ((price - prev) / prev) * 100;
   const up = price > prev;
