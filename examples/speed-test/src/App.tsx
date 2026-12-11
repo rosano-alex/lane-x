@@ -28,30 +28,28 @@ export default function App() {
   const feedRef     = useRef<FeedEngine | null>(null);
   const initialRef  = useRef<number[]>(getInitialPrices());
 
-  // Accumulators (refs — not state, updated every tick)
   const stdTimings  = useRef<number[]>([]);
   const lxTimings   = useRef<number[]>([]);
   const stdTotal    = useRef(0);
   const lxTotal     = useRef(0);
   const tickRef     = useRef(0);
 
-  // Called on every tick by FeedEngine
   const handleTick = useCallback((tick: Tick) => {
     resetCounters();
 
     const lxStart = performance.now();
-    applyTick(tick);                         // update lane-x PulseNodes
+    applyTick(tick);
     lxTimings.current.push(performance.now() - lxStart);
 
     const stdStart = performance.now();
-    standardRef.current?.applyTick(tick);    // update standard React state
+    standardRef.current?.applyTick(tick);
     stdTimings.current.push(performance.now() - stdStart);
 
     tickRef.current++;
     setTickCount(tickRef.current);
   }, []);
 
-  // After every React commit — read render counters accumulated this cycle
+  // Read and reset the render counters after each commit.
   useEffect(() => {
     if (tickRef.current === 0) return;
     const n = tickRef.current;
@@ -95,10 +93,8 @@ export default function App() {
     setLxStats ({ ...EMPTY_STATS });
   }, [stop]);
 
-  // Init standard panel on mount
   useEffect(() => { standardRef.current?.reset(initialRef.current); }, []); // eslint-disable-line
 
-  // Cleanup on unmount
   useEffect(() => () => feedRef.current?.stop(), []);
 
   return (

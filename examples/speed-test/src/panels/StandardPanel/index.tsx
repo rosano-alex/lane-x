@@ -33,10 +33,10 @@ const StandardPanel = forwardRef<StandardPanelRef, Props>(({ onRender }, ref) =>
     },
   }));
 
-  // Report render count after every React commit
-  useEffect(() => { onRender(0); }, []); // mount
+  // Report the render count after each commit.
+  useEffect(() => { onRender(0); }, []);
   useEffect(() => {
-    if (prices.length > 0) onRender(prices.length); // prices.length === 100 when live
+    if (prices.length > 0) onRender(prices.length);
   }, [prices]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const total = prices.reduce((s, p) => s + p, 0);

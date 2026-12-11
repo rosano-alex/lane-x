@@ -7,8 +7,8 @@ lane-x provides a set of React hooks that bridge the reactive graph with React's
 Subscribes a component to a PulseNode and returns its current value. The component re-renders automatically whenever the pulse changes.
 
 ```tsx
-import { PulseNode } from "lane-x";
-import { usePulse } from "lane-x";
+import { PulseNode } from "@codigos/lane-x";
+import { usePulse } from "@codigos/lane-x/react";
 
 const count = new PulseNode(0);
 
@@ -30,7 +30,8 @@ Under the hood, `usePulse` creates an `EffectNode` that calls `pulse.get()` to e
 Creates a memoized derived value inside a component and re-renders whenever that value changes. Dependencies are tracked automaticaly — no dependency array needed.
 
 ```tsx
-import { PulseNode, useComputed } from "lane-x";
+import { PulseNode } from "@codigos/lane-x";
+import { useComputed } from "@codigos/lane-x/react";
 
 const price = new PulseNode(29.99);
 const quantity = new PulseNode(3);
@@ -45,12 +46,14 @@ function OrderTotal() {
 
 The `ComputedNode` is created once (via `useMemo`) and a bridge `EffectNode` drives re-renders when the computed value changes.
 
+**Note on closures:** `useComputed` reads its function once, when it first runs. Reactive values inside it (pulses and computeds) always stay current. Plain values captured from props or state do not. If a derived value needs a prop, put that prop in a pulse and read it with `.get()`.
+
 ## `useObserver(render: () => ReactElement | null): ReactElement | null`
 
 Executes a render function inside a reactive tracking context so that any pulses accessed during rendering automatically trigger re-renders.
 
 ```tsx
-import { useObserver } from "lane-x";
+import { useObserver } from "@codigos/lane-x/react";
 
 const name = new PulseNode("World");
 const greeting = new PulseNode("Hello");
@@ -73,7 +76,8 @@ This is the low-level primitive for fine-grained reactive rendering. Use it when
 Runs a reactive side-effect inside a component that re-executes whenever its pulse dependencies change. This is the lane-x equivelent of React's `useEffect`, but with automatic dependency tracking.
 
 ```tsx
-import { PulseNode, useEffectPulse } from "lane-x";
+import { PulseNode } from "@codigos/lane-x";
+import { useEffectPulse } from "@codigos/lane-x/react";
 
 const count = new PulseNode(0);
 
@@ -100,7 +104,8 @@ Key differences from `useEffect`:
 Creates a `Scope` tied to the component's lifecycle. The scope is created on mount and disposed on unmount, automatically cleaning up any reactive nodes created within it.
 
 ```tsx
-import { useScope, EffectNode, ERROR } from "lane-x";
+import { EffectNode, ERROR } from "@codigos/lane-x";
+import { useScope } from "@codigos/lane-x/react";
 
 function Dashboard() {
   const scope = useScope();
@@ -135,7 +140,8 @@ lane-x's equivalent of React's `useTransition`, implemented with concurrent lane
 Pulse writes inside `startTransition()` are buffered in a concurrent lane and committed asynchronosly after the callback completes.
 
 ```tsx
-import { PulseNode, useLaneXTransition, usePulse } from "lane-x";
+import { PulseNode } from "@codigos/lane-x";
+import { useLaneXTransition, usePulse } from "@codigos/lane-x/react";
 
 const searchQuery = new PulseNode("");
 const searchResults = new PulseNode<string[]>([]);
@@ -178,7 +184,8 @@ Creates a concurrent lane tied to the component's lifecycle. The lane is created
 Use this when you need fine-grained control over speculative state that outlasts a single `startTransition` call.
 
 ```tsx
-import { useLane, usePulse, PulseNode } from "lane-x";
+import { PulseNode } from "@codigos/lane-x";
+import { useLane, usePulse } from "@codigos/lane-x/react";
 
 const draft = new PulseNode("");
 
@@ -210,15 +217,8 @@ function Editor() {
 Here's a full example combining multiple hooks:
 
 ```tsx
-import {
-  PulseNode,
-  ComputedNode,
-  usePulse,
-  useComputed,
-  useEffectPulse,
-  useScope,
-  ERROR,
-} from "lane-x";
+import { PulseNode, ComputedNode, ERROR } from "@codigos/lane-x";
+import { usePulse, useComputed, useEffectPulse, useScope } from "@codigos/lane-x/react";
 
 // Global reactive state
 const todos = new PulseNode<{ id: number; text: string; done: boolean }[]>([]);

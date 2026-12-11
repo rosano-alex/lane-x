@@ -1,8 +1,4 @@
-/**
- * Left-to-right function composition.
- *
- *   const formatted = pipe(celsius.get(), toCelsius, round, toLabel)
- */
+/** Left to right: pipe(x, f, g) is g(f(x)). */
 export function pipe<A>(a: A): A;
 export function pipe<A, B>(a: A, ab: (a: A) => B): B;
 export function pipe<A, B, C>(a: A, ab: (a: A) => B, bc: (b: B) => C): C;
@@ -23,11 +19,7 @@ export function pipe(value: unknown, ...fns: Array<(v: unknown) => unknown>): un
   return fns.reduce((acc, fn) => fn(acc), value);
 }
 
-/**
- * Composes functions right-to-left.
- *   const transform = compose(toLabel, round, toCelsius)
- *   transform(rawValue)
- */
+/** Right to left: compose(f, g)(x) is f(g(x)). */
 export function compose<T>(...fns: Array<(v: T) => T>): (v: T) => T {
   return (value: T) => fns.reduceRight((acc, fn) => fn(acc), value);
 }

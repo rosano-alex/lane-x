@@ -35,6 +35,8 @@ count.set(1); // no-op, value hasn't changed
 
 When a new value is set, the PulseNode increments its internal version counter, advances the global clock via `tick()`, and marks all observers as dirty.
 
+Inside a lane (`lane.run()`), `set()` writes to the lane and `get()` returns the lane's pending value. The base value and observers are not touched until the lane commits. See [Lanes](./lanes.md).
+
 ### `version: number`
 
 Bumps on every `set()` that actually changes the value. Handy for debugging, or for external systems (like `bridge`) that need to detect updates without diffing.
@@ -133,7 +135,7 @@ The constructor immediately executes the function once to establish dependencies
 Effects can be assigned to a specific scheduler lane to control when they execute:
 
 ```ts
-import { LaneTypes } from "lane-x";
+import { LaneTypes } from "@codigos/lane-x";
 
 // High priority — runs first in the flush cycle
 const urgent = new EffectNode(() => {
@@ -185,7 +187,7 @@ Executes the effect function. Called by the scheduler during the flush cycle. Yo
 Here's a more involved example that shows how all three primitives work in concert:
 
 ```ts
-import { PulseNode, ComputedNode, EffectNode } from "lane-x";
+import { PulseNode, ComputedNode, EffectNode } from "@codigos/lane-x";
 
 // State
 const todos = new PulseNode<{ text: string; done: boolean }[]>([

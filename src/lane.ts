@@ -9,21 +9,16 @@ export type Priority = "sync" | "transition" | "idle";
 let nextLaneId = 1;
 
 /**
- * A concurrent execution context that maintains an isolated fork of the
- * reactive graph's pulse values.
- *
- * Writes inside lane.run() go to pulseOverrides instead of mutating base
- * pulse values. commit() flushes overrides to the base graph; abort()
- * discards them. Useful for speculative state or React-style transitions.
+ * An isolated fork of pulse values. Writes inside run() stay in the lane
+ * until commit() applies them to the base graph, or abort() drops them.
  */
 export class Lane {
   readonly id: number;
   readonly priority: Priority;
 
-  // pulse values written inside this lane
   pulseOverrides: Map<PulseNode<any>, any> = new Map();
 
-  // per-lane computed cache; entries are evicted when a dependency is overridden
+  // Computeds evaluated in this lane; dropped when a dependency changes.
   computedCache: Map<ComputedNode<any>, any> = new Map();
   dirtyComputeds: Set<ComputedNode<any>> = new Set();
 
@@ -61,7 +56,7 @@ export class Lane {
     }
   }
 
-  // Lookup order: this lane → parent lane → base value
+  // Looks in this lane, then parents, then the base value.
   read<T>(pulse: PulseNode<T>): T {
     if (this.pulseOverrides.has(pulse)) {
       return this.pulseOverrides.get(pulse) as T;
@@ -99,7 +94,7 @@ export class Lane {
     this.status = "committed";
 
     for (const [pulse, value] of this.pulseOverrides) {
-      pulse.set(value);
+      pulse.applyBase(value);
     }
 
     this.cleanup();
@@ -122,7 +117,7 @@ export class Lane {
   private recompute<T>(node: ComputedNode<T>): T {
     setActiveLane(this);
 
-    // Save and restore observer so nested recompute() calls don't clobber the outer context.
+    // Save and restore the observer so nested recompute() calls don't clobber the outer one.
     const prevObserver = activeObserver;
     setObserver(node as unknown as Node);
 
@@ -164,7 +159,7 @@ export class Lane {
   }
 }
 
-// Supports nested lane.run() calls — a lane can fork a child mid-run.
+// Lanes can nest, so keep a stack of them.
 const laneStack: (Lane | null)[] = [];
 
 export let activeLane: Lane | null = null;
@@ -183,20 +178,14 @@ export function forkLane(priority: Priority = "transition"): Lane {
   return new Lane(priority, activeLane);
 }
 
-/**
- * Creates a transition-priority lane, runs fn inside it, then commits.
- * The lane-x equivalent of React's startTransition.
- */
+/** Runs fn in a transition lane and commits it right away. */
 export function transition(fn: () => void): void {
   const lane = forkLane("transition");
   lane.run(fn);
   lane.commit();
 }
 
-/**
- * Runs fn in a lane and returns it without committing, so the caller
- * can inspect derived values before deciding whether to commit or abort.
- */
+/** Runs fn in a lane without committing, so the caller can check the result first. */
 export function speculate(
   fn: () => void,
   priority: Priority = "transition",

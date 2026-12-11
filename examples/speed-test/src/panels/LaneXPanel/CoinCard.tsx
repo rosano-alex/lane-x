@@ -10,9 +10,9 @@ interface Props {
   index: number;
 }
 
-// memo ensures this only re-renders when its own pulses fire — not when siblings change.
+// memo: re-renders only when this cell's own pulses fire.
 const CoinCard = memo(function CoinCard({ index }: Props) {
-  counters.laneX++; // track this render
+  counters.laneX++;
 
   const price = usePulse(pricePulses[index]);
   const prev  = usePulse(prevPulses[index]);

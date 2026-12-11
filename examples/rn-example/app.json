@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "lane-x RN example",
+    "slug": "lane-x-rn-example",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "platforms": ["ios", "android"],
+    "ios": {
+      "supportsTablet": false
+    },
+    "android": {}
+  }
+}

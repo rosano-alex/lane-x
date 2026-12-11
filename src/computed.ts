@@ -1,6 +1,7 @@
 import { activeObserver, setObserver } from "./context";
 import { NodeFlags, type Node } from "./node";
 import { LaneTypes } from "./lanetypes";
+import { activeLane } from "./lane";
 
 export class ComputedNode<T> implements Node {
   compute: () => T;
@@ -16,13 +17,17 @@ export class ComputedNode<T> implements Node {
   observers: Node[] = [];
 
   get(): T {
-    if (this.flags & NodeFlags.DIRTY) {
-      this.recompute();
-    }
-
     const obs = activeObserver;
     if (obs && this.observers.indexOf(obs) === -1) {
       this.observers.push(obs);
+    }
+
+    if (activeLane) {
+      return activeLane.readComputed(this);
+    }
+
+    if (this.flags & NodeFlags.DIRTY) {
+      this.recompute();
     }
 
     return this.value;

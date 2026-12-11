@@ -1579,8 +1579,8 @@ __metadata:
   linkType: hard
 
 "@codigos/lane-x@file:../..::locator=speed-test%40workspace%3A.":
-  version: 1.0.22
-  resolution: "@codigos/lane-x@file:../..#../..::hash=ba17dc&locator=speed-test%40workspace%3A."
+  version: 1.0.27
+  resolution: "@codigos/lane-x@file:../..#../..::hash=724938&locator=speed-test%40workspace%3A."
   dependencies:
     abbrev: "npm:^4.0.0"
     acorn: "npm:^8.16.0"
@@ -1715,7 +1715,7 @@ __metadata:
   peerDependenciesMeta:
     react:
       optional: true
-  checksum: 10c0/7641c2661f2fbc0653dedfded8b99c7f2da89f30ac0bac0aa33546426efc42921ea98b941cfcf44e0a83bd75f71e2281443e60dea5429f7a0de1cc0406801e46
+  checksum: 10c0/e36bb8de84f97c72dff14f1a75cd99b08563a30fdbe90328df87ce65c36085a560531753360ddac42891ee8d7c0bb50ea907b42e77ff36b3202ecfaa58dcbf16
   languageName: node
   linkType: hard
 

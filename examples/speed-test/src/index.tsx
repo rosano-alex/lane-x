@@ -7,8 +7,7 @@ import theme from './theme';
 
 const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
 
-// StrictMode is intentionally omitted — it double-invokes renders and
-// would skew the render-count benchmark metrics.
+// No StrictMode: its double renders would skew the render counts.
 root.render(
   <ThemeProvider theme={theme}>
     <CssBaseline />

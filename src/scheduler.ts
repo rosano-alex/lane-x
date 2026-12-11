@@ -1,6 +1,20 @@
 import type { Node } from "./node";
 import { LaneTypes } from "./lanetypes";
 
+// Provided by every target (browsers, Node, Hermes). Declared here because
+// the core's TypeScript lib has no DOM or Node typings.
+declare function queueMicrotask(callback: () => void): void;
+declare const console: { error(...args: unknown[]): void };
+
+const MAX_ITERATIONS = 100;
+
+const LANE_ORDER: readonly number[] = [
+  LaneTypes.SYNC,
+  LaneTypes.USER,
+  LaneTypes.TRANSITION,
+  LaneTypes.BACKGROUND,
+];
+
 const statusQueue: Record<number, Node[]> = {
   [LaneTypes.SYNC]: [],
   [LaneTypes.USER]: [],
@@ -11,7 +25,8 @@ const statusQueue: Record<number, Node[]> = {
 let flushing = false;
 
 export function schedule(node: Node) {
-  statusQueue[node.lane].push(node);
+  const queue = statusQueue[node.lane] ?? (statusQueue[node.lane] = []);
+  queue.push(node);
 
   if (!flushing) {
     flushing = true;
@@ -19,28 +34,37 @@ export function schedule(node: Node) {
   }
 }
 
+const hasWork = (): boolean =>
+  LANE_ORDER.some((lane) => (statusQueue[lane]?.length ?? 0) > 0);
+
+// One throwing node must not drop the rest of the queue.
 function runQueue(queue: Node[]) {
   for (let i = 0; i < queue.length; i++) {
-    queue[i]?.run();
+    const node = queue[i];
+    if (node === undefined) continue;
+    try {
+      node.run();
+    } catch (error) {
+      console.error("[lane-x] unhandled error in effect:", error);
+    }
   }
   queue.length = 0;
 }
 
-const hasWork = (): boolean =>
-  Object.values(statusQueue).some((q) => q.length > 0);
-
 function flush() {
-  // Effects can schedule more effects, so keep running phases until
-  // the queues drain — capped to stop runaway cyclic effects.
   let iterations = 0;
   do {
-    runQueue(statusQueue[LaneTypes.SYNC]);
-    runQueue(statusQueue[LaneTypes.USER]);
-    runQueue(statusQueue[LaneTypes.TRANSITION]);
-    runQueue(statusQueue[LaneTypes.BACKGROUND]);
+    for (const lane of LANE_ORDER) {
+      const queue = statusQueue[lane];
+      if (queue) runQueue(queue);
+    }
+    iterations++;
+  } while (hasWork() && iterations < MAX_ITERATIONS);
 
-    if (++iterations > 100) break;
-  } while (hasWork());
-
-  flushing = false;
+  if (hasWork()) {
+    // Stopped at the cap with work left over; come back for it.
+    queueMicrotask(flush);
+  } else {
+    flushing = false;
+  }
 }

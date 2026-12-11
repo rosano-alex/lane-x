@@ -1,6 +1,7 @@
 import { activeObserver } from "./context";
 import { tick } from "./clock";
 import { NodeFlags, type Node } from "./node";
+import { activeLane } from "./lane";
 
 export class PulseNode<T> {
   value: T;
@@ -19,10 +20,20 @@ export class PulseNode<T> {
       this.observers.push(obs);
     }
 
-    return this.value;
+    return activeLane ? activeLane.read(this) : this.value;
   }
 
   set(next: T) {
+    if (activeLane) {
+      activeLane.write(this, next);
+      return;
+    }
+
+    this.applyBase(next);
+  }
+
+  /** Writes straight to the base value and notifies observers. */
+  applyBase(next: T) {
     if (Object.is(this.value, next)) return;
 
     this.value = next;
