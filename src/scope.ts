@@ -78,6 +78,14 @@ export class Scope {
     return this;
   }
 
+  /** True if this scope or any ancestor has a handler for `key`. */
+  hasHandler<T, R>(key: EffectKey<T, R>): boolean {
+    for (let scope: Scope | null = this; scope; scope = scope.parent) {
+      if (scope.handlers.has(key as symbol)) return true;
+    }
+    return false;
+  }
+
   perform<T, R>(key: EffectKey<T, R>, payload: T): R | undefined {
     const findHandler = (scope: Scope | null): EffectHandler<any, any> | null =>
       scope === null
