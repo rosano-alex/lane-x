@@ -1,6 +1,6 @@
 # Bridge (Cross-Runtime Synchronization)
 
-The `GraphBridge` connects two JavaScript runtimes and synchronizes reactive graph nodes between them via a `MessagePort`. This enables patterns like offloading expensive computations to Web Workers while keeping the UI reactive.
+The `GraphBridge` connects two JavaScript runtimes and synchronizes reactive graph nodes between them over a `BridgePort`. A `MessagePort` is one such port; a native thread channel on React Native is another. This enables patterns like offloading expensive computations to Web Workers while keeping the UI reactive.
 
 ## Overview
 
@@ -14,7 +14,8 @@ A bridge has two roles:
 ### Main Thread
 
 ```ts
-import { PulseNode, EffectNode, connectWorker } from "lane-x";
+import { PulseNode, EffectNode } from "@codigos/lane-x";
+import { connectWorker } from "@codigos/lane-x/worker";
 
 const worker = new Worker("worker.js");
 const bridge = connectWorker(worker);
@@ -38,7 +39,8 @@ count.set(42);
 ### Worker
 
 ```ts
-import { ComputedNode, createWorkerBridge } from "lane-x";
+import { ComputedNode } from "@codigos/lane-x";
+import { createWorkerBridge } from "@codigos/lane-x/worker";
 
 createWorkerBridge((bridge) => {
   const count = bridge.proxyPulse<number>("count");
@@ -55,7 +57,7 @@ createWorkerBridge((bridge) => {
 
 ## Wire Protocol
 
-The bridge uses a simple message protocol that works over any `MessagePort`-compatible channel (Web Workers, SharedWorkers, iframes, BroadcastChannel, or WebSocket wrappers).
+The bridge uses a simple message protocol that works over any `BridgePort`: Web Workers, SharedWorkers, iframes, BroadcastChannel, WebSocket wrappers, or a native thread channel on React Native.
 
 | Message Type  | Direction | Purpose                                   |
 | ------------- | --------- | ----------------------------------------- |
@@ -69,9 +71,21 @@ The bridge uses a simple message protocol that works over any `MessagePort`-comp
 
 ## GraphBridge API
 
-### `new GraphBridge(port: MessagePort)`
+### `new GraphBridge(port: BridgePort)`
 
-Creates a bridge connected to the given port. The bridge immediately starts listening for messages.
+Creates a bridge over the given port and starts listening for messages right away.
+
+A port is any object with three members:
+
+```ts
+interface BridgePort {
+  postMessage(message: BridgeMessage): void;
+  setListener(listener: (data: unknown) => void): void;
+  close?(): void;
+}
+```
+
+The core entry point has no dependency on `MessagePort`, so the bridge works anywhere you can supply those methods. The worker entry point wraps a `MessagePort` for you (see `connectWorker` below).
 
 ### `bridge.expose(id: string, node: PulseNode | ComputedNode): void`
 
@@ -133,7 +147,7 @@ console.log(`Round-trip: ${latency}ms`);
 
 ### `bridge.dispose(): void`
 
-Tears down the bridge: disposes all watch effects, disconnects proxies, sends dispose messages, and closes the port.
+Tears down the bridge. It first sends a `dispose` message for each exposed node so the remote side can disconnect its proxies, then disposes the watch effects, disconnects local proxies, and closes the port.
 
 ## RemotePulse
 
@@ -163,7 +177,9 @@ A `RemoteComputed<T>` mirrors a computed node on the remote side. It's read-only
 
 Internally, it uses a `PulseNode` to store the mirrored value, so it participates in the local reactive graph just like any other signal.
 
-## Convenience Functions
+## Worker Helpers
+
+These live in `@codigos/lane-x/worker`. They use `Worker` and `MessageChannel`, so they are for the web only. React Native apps should write a `BridgePort` for their own thread library instead.
 
 ### `connectWorker(worker: Worker): GraphBridge`
 

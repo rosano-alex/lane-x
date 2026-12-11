@@ -32,7 +32,7 @@ The scheduler maintains four priority lanes, flushed in strict order:
 Effects are assigned to a lane at construction time:
 
 ```ts
-import { EffectNode, LaneTypes } from "lane-x";
+import { EffectNode, LaneTypes } from "@codigos/lane-x";
 
 // Runs before everything else in the flush cycle
 const criticalEffect = new EffectNode(() => {
@@ -98,6 +98,22 @@ b.set(2);
 
 This is a key performace advantage — no matter how many signals you update in a synchronous block, the effects only run once with all the latest values.
 
+## Errors in Effects
+
+An effect that throws does not stop the flush. The other queued effects still run.
+
+- If the effect's scope, or one of its ancestors, has an `ERROR` handler, the error goes to that handler:
+
+  ```ts
+  scope.handle(ERROR, (err) => reportToSentry(err));
+  ```
+
+- Without a handler, the error is logged with `console.error` and the flush carries on.
+
+A failed effect is queued again the next time one of its dependencies changes, so one bad update doesn't disable it for good.
+
+If effects keep scheduling each other past 100 passes, the flush stops for that microtask and continues on a new one. Work is never silently dropped.
+
 ## The `schedule()` Function
 
 ```ts
@@ -111,7 +127,7 @@ Adds a node to the appropriate lane queue and kicks off a flush if one isn't alr
 lane-x maintains a global epoch counter (in `clock.ts`) that increments every time any pulse is set. Computed nodes use this epoch to determine if they might be stale — if their `lastEpoch` doesn't match the global epoch, they know a dependency might have changed and they need to recheck.
 
 ```ts
-import { epoch, tick } from "lane-x";
+import { epoch, tick } from "@codigos/lane-x";
 
 console.log(epoch); // current epoch value
 tick(); // manually advance the epoch (rarely needed)

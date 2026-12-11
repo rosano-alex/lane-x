@@ -2,7 +2,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { ComputedNode } from "../computed";
 import { PulseNode } from "../pulse";
-import { EffectNode } from "../effect";
 import { NodeFlags } from "../node";
 import { setObserver, activeObserver } from "../context";
 

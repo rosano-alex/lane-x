@@ -7,7 +7,7 @@ A `Scope` does two things: it owns reactive nodes so they get torn down together
 A `Scope` owns the reactive nodes created within it. When the scope is disposed, all owned nodes are torn down automatically — child scopes first, then owned nodes, then cleanup callbacks.
 
 ```ts
-import { Scope, PulseNode, ComputedNode, EffectNode } from "lane-x";
+import { Scope, PulseNode, ComputedNode, EffectNode } from "@codigos/lane-x";
 
 const scope = new Scope();
 
@@ -45,7 +45,7 @@ root.dispose();
 The `createScope()` convenience function creates a new scope that is automatically a child of the currently active scope (if any):
 
 ```ts
-import { createScope } from "lane-x";
+import { createScope } from "@codigos/lane-x";
 
 const root = new Scope();
 root.run(() => {
@@ -72,7 +72,7 @@ scope.run(() => {
 });
 
 // or use the module-level convenience:
-import { onCleanup } from "lane-x";
+import { onCleanup } from "@codigos/lane-x";
 
 scope.run(() => {
   const ws = new WebSocket("wss://example.com");
@@ -92,7 +92,7 @@ Algebraic effects let a computation "perform" an operation without knowing how i
 ### Defining Effects
 
 ```ts
-import { defineEffect } from "lane-x";
+import { defineEffect } from "@codigos/lane-x";
 
 // Define a custom effect with typed payload and resume value
 const LOG = defineEffect<string, void>("log");
@@ -120,7 +120,7 @@ The handler recieves two arguments: the payload and a `resume` callback. Calling
 ### Performing Effects
 
 ```ts
-import { perform } from "lane-x";
+import { perform } from "@codigos/lane-x";
 
 scope.run(() => {
   perform(LOG, "starting computation");
@@ -139,7 +139,7 @@ lane-x provides three built-in effect keys:
 Fired when an effect throws. Install a handler to catch errors without crashing the reactive graph:
 
 ```ts
-import { ERROR } from "lane-x";
+import { ERROR } from "@codigos/lane-x";
 
 const root = new Scope();
 
@@ -162,7 +162,7 @@ root.run(() => {
 Fired when a scope is about to be disposed. Handlers can perform final cleanup or logging:
 
 ```ts
-import { DISPOSE } from "lane-x";
+import { DISPOSE } from "@codigos/lane-x";
 
 scope.handle(DISPOSE, (disposingScope, resume) => {
   console.log("Scope is being disposed, flushing pending writes...");
@@ -176,7 +176,7 @@ scope.handle(DISPOSE, (disposingScope, resume) => {
 Wraps a batch of pulse writes into an atomic unit:
 
 ```ts
-import { TRANSACTION } from "lane-x";
+import { TRANSACTION } from "@codigos/lane-x";
 
 scope.handle(TRANSACTION, (fn, resume) => {
   batch(fn);

@@ -12,12 +12,20 @@ npm install @codigos/lane-x
 yarn add @codigos/lane-x
 ```
 
+## Which Entry Point?
+
+| Import | Use it for | Needs React |
+| --- | --- | --- |
+| `@codigos/lane-x` | Pulses, computeds, effects, scopes, lanes, the bridge base class | No |
+| `@codigos/lane-x/react` | `usePulse`, `useComputed`, and the other hooks | Yes |
+| `@codigos/lane-x/worker` | `connectWorker` and `createWorkerBridge` for Web Workers | No (web only) |
+
 ## Quick Start
 
 The three core primitves in lane-x are **Pulse** (mutable state), **Computed** (derived state), and **Effect** (side effects).
 
 ```ts
-import { PulseNode, ComputedNode, EffectNode } from "lane-x";
+import { PulseNode, ComputedNode, EffectNode } from "@codigos/lane-x";
 
 // Create a reactive signal
 const count = new PulseNode(0);
@@ -52,7 +60,7 @@ Only the nodes that actually depend on `count` re-run — there's no diffing pas
 Here's a more complete example that demonstrates how pulses, computeds, and effects compose together:
 
 ```ts
-import { PulseNode, ComputedNode, EffectNode } from "lane-x";
+import { PulseNode, ComputedNode, EffectNode } from "@codigos/lane-x";
 
 // Reactive state
 const price = new PulseNode(29.99);

@@ -1,9 +1,9 @@
 
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import { PulseNode } from "../pulse";
 import { ComputedNode } from "../computed";
 import { EffectNode } from "../effect";
-import { Scope, ERROR } from "../scope";
+import { Scope } from "../scope";
 
 describe("integration", () => {
 
@@ -129,9 +129,8 @@ describe("integration", () => {
     let throws = true;
     let captured = -1;
 
-    let effect: EffectNode;
     try {
-      effect = new EffectNode(() => {
+      new EffectNode(() => {
         const v = p.get();
         if (throws) throw new Error("boom");
         captured = v;

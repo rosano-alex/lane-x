@@ -1,28 +1,10 @@
 # Lane-X
 
-## A minimal, high-performance fine-grained reactive runtime.
+A minimal, fine-grained reactive runtime with priority-lane scheduling.
 
-Lane-x queues reactive work through a priority-lane pipeline (SYNC → USER → TRANSITION → BACKGROUND) and dispatches it via `queueMicrotask`, keeping the main thread responsive while guaranteeing a stable, predictable update order. It draws from Solid, MobX, Angular, and React's scheduler priorities — distilled into a small, framework-agnostic engine.
+Lane-X queues reactive work through four priority lanes (SYNC → USER → TRANSITION → BACKGROUND) and flushes them on a microtask. Updates land in a predictable order, and only the parts of the graph that depend on a changed value re-run. It is framework-agnostic: the core has no React or DOM dependency, and the React hooks are a separate entry point.
 
-### Use Cases
-
-#### High-frequency UI state that causes Redux/Context re-render storms
-In apps with real-time data, pulse.set() triggers only the components that actually read that pulse. Not every subscriber to a Redux store slice. For a QSR client with live order status updating at high frequency, this is the difference between a smooth UI and a dropped-frame scroll list.
-
-#### Concurrent updates without React.startTransition boilerplate
-The useLaneXTransition hook gives the same deferred-commit semantics as React's startTransition but for reactive state outside of React's rendering model. Useful for search-as-you-type.
-
-#### Draft/preview patterns (editors, forms with live preview)
-The speculate() API and useLane() hook enable optimistic preview patterns: the editor writes to a lane, the preview UI reads from that lane, and the user can commit or discard. This is cleaner than maintaining a separate draft copy of state. The lane IS the draft, and the base graph IS the committed truth.
-
-#### Automatic memory management for complex component trees
-With useScope(), all reactive nodes created during a component's lifetime are automatically disposed when the component unmounts. No manual cleanup arrays, no forgotten unsubscribe calls.
-
-#### Web Worker offloading for expensive computations
-The GraphBridge enables running expensive ComputedNodes in a Web Worker while the main thread reactive graph remains responsive.
-
-
-# Install
+## Install
 
 ```bash
 npm install @codigos/lane-x
@@ -30,85 +12,40 @@ npm install @codigos/lane-x
 yarn add @codigos/lane-x
 ```
 
-## Quick Start Guide
+React is an optional peer dependency. It's only needed for `@codigos/lane-x/react`.
+
+## Entry points
+
+| Import | Contents | Needs |
+| --- | --- | --- |
+| `@codigos/lane-x` | Pulses, computeds, effects, scheduler, lanes, scopes, `GraphBridge` | Nothing |
+| `@codigos/lane-x/react` | `usePulse`, `useComputed`, `useObserver`, `useEffectPulse`, `useScope`, `useLaneXTransition`, `useLane` | `react` |
+| `@codigos/lane-x/worker` | `connectWorker`, `createWorkerBridge` | Web Workers (web only) |
+
+Earlier versions exported the hooks and worker helpers from the root entry point. Move those imports to the subpaths above.
+
+## Quick start
 
 ```ts
-import { pulse, computed, effect } from "lane-x";
+import { PulseNode, ComputedNode, EffectNode } from "@codigos/lane-x";
 
-const count = pulse(0);
-const doubled = computed(() => count.get() * 2);
+const price = new PulseNode(10);
+const qty = new PulseNode(2);
 
-effect(() => {
-  console.log("count:", count.get(), "double:", doubled.get());
-});
+const subtotal = new ComputedNode(() => price.get() * qty.get());
+const tax = new ComputedNode(() => subtotal.get() * 0.07);
+const total = new ComputedNode(() => subtotal.get() + tax.get());
 
-count.set(1);
-// → count: 1 double: 2
+new EffectNode(() => console.log("total =", total.get()));
+
+qty.set(3); // logs "total = 32.1" on the next microtask
 ```
 
-## API
-
-### `pulse(initialValue)`
-
-Reactive mutable state. Reading a pulse inside a computed or effect automatically tracks it as a dependency.
-
-```ts
-const count = pulse(0);
-count.get();  // read
-count.set(1); // write
-```
-
-### `computed(fn)`
-
-Derives state from pulses. Lazy, cached, and automatically re-evaluated when dependencies change.
-
-```ts
-const total = computed(() => price.get() * qty.get());
-```
-
-### `effect(fn)`
-
-Runs side effects whenever its dependencies change.
-
-```ts
-effect(() => console.log(count.get()));
-```
-
-## How It Works
-
-<p style="text-align: Left;"><img src="img/flow.png" width="430"></p>
-
-lane-x builds a reactive dependency graph from three node types — `PulseNode` (mutable state), `ComputedNode` (derived values), and `EffectNode` (side effects). Dependencies are tracked automatically at read time. When a pulse changes, only the affected subgraph is invalidated and re-evaluated, scheduled through deterministic priority lanes.
-
-## Example: Derived State
-
-```ts
-const price = pulse(10);
-const qty = pulse(2);
-
-const subtotal = computed(() => price.get() * qty.get());
-const tax = computed(() => subtotal.get() * 0.07);
-const total = computed(() => subtotal.get() + tax.get());
-
-effect(() => console.log("total =", total.get()));
-```
-
-## React Usage Example
-
-Lane-x ships with first-class React hooks. Here's a temperature converter that demonstrates reactive state, derived computations, scoped error handling, concurrent transitions, and reactive side-effects in a single compact component.
+## React
 
 ```tsx
-import React from "react";
-import {
-  PulseNode,
-  ComputedNode,
-  usePulse,
-  useComputed,
-  useEffectPulse,
-  useScope,
-  useLaneXTransition,
-  ERROR,
-} from "lane-x";
+import { PulseNode, ComputedNode } from "@codigos/lane-x";
+import { usePulse, useComputed, useLaneXTransition } from "@codigos/lane-x/react";
 
 const celsius = new PulseNode(0);
 const unit = new PulseNode<"F" | "K">("F");
@@ -118,74 +55,109 @@ const converted = new ComputedNode(() => {
   return unit.get() === "F" ? c * 1.8 + 32 : c + 273.15;
 });
 
-const label = new ComputedNode(() =>
-  unit.get() === "F" ? "Fahrenheit" : "Kelvin"
-);
-
 export default function TempConverter() {
-  const scope = useScope();
-  scope.handle(ERROR, (err) => console.error("[TempConverter]", err));
-
   const c = usePulse(celsius);
   const result = useComputed(() => converted.get());
-  const name = useComputed(() => label.get());
-
+  const currentUnit = usePulse(unit);
   const [isPending, startTransition] = useLaneXTransition();
-
-  useEffectPulse(() => {
-    document.title = `${celsius.get()}°C = ${converted.get().toFixed(1)}° ${label.get()}`;
-  });
 
   return (
     <div>
-      <h3>Temperature Converter</h3>
       <input
         type="number"
         value={c}
         onChange={(e) => celsius.set(Number(e.target.value))}
       />
-      <span>°C</span>
-
       <select
-        value={usePulse(unit)}
+        value={currentUnit}
+        style={{ opacity: isPending ? 0.5 : 1 }}
         onChange={(e) =>
           startTransition(() => unit.set(e.target.value as "F" | "K"))
         }
-        style={{ opacity: isPending ? 0.5 : 1 }}
       >
         <option value="F">Fahrenheit</option>
         <option value="K">Kelvin</option>
       </select>
-
-      <p>
-        {c}°C = {result.toFixed(1)}° {name}
-      </p>
+      <p>{result.toFixed(1)}</p>
     </div>
   );
 }
 ```
 
-### lane-x React Hooks
+### Hooks
 
 | Hook | Purpose |
-|------|---------|
-| `usePulse(pulse)` | Subscribe to a pulse and re-render on change |
+| --- | --- |
+| `usePulse(pulse)` | Subscribe to a pulse and re-render when it changes |
 | `useComputed(fn)` | Derive a value from reactive sources |
-| `useObserver(renderFn)` | Track pulse reads inside a render function |
-| `useEffectPulse(fn)` | Run a reactive side-effect (auto-tracked deps) |
-| `useScope()` | Create a scope tied to the component lifecycle |
-| `useLaneXTransition()` | Buffer pulse writes in a concurrent lane |
-| `useLane(priority?)` | Create a concurrent lane tied to the component |
+| `useObserver(render)` | Track pulse reads inside a render function |
+| `useEffectPulse(fn)` | Run a reactive side effect with automatically tracked dependencies |
+| `useScope()` | Create a scope that is disposed when the component unmounts |
+| `useLaneXTransition()` | Buffer pulse writes in a transition lane and commit them after the callback |
+| `useLane(priority?)` | Create a lane tied to the component's lifetime |
 
-## Docs
+## Lanes
 
-**[Getting Started →](./docs/getting-started.md)**
+Writes inside a lane stay in that lane until it commits:
+
+```ts
+import { forkLane, PulseNode } from "@codigos/lane-x";
+
+const draft = new PulseNode("");
+const lane = forkLane("transition");
+
+lane.run(() => draft.set("new text")); // draft.get() is still ""
+lane.commit();                         // draft.get() is now "new text"
+// lane.abort() would discard the write instead
+```
+
+Reads inside `lane.run()` see the lane's pending values, and computeds recompute against them. See [docs/lanes.md](docs/lanes.md).
+
+## Errors
+
+An effect that throws doesn't stop the scheduler. The error goes to an `ERROR` handler on the effect's scope if one exists. Otherwise it's logged with `console.error`. See [docs/scheduler.md](docs/scheduler.md#errors-in-effects).
+
+## React Native
+
+The core and the hooks run in React Native. Only the Web Worker helpers are web-only. See [docs/react-native.md](docs/react-native.md) and the example app in [examples/rn-example](examples/rn-example).
+
+## Web Workers
+
+Run expensive computeds off the main thread with a bridge:
+
+```ts
+// main.ts
+import { connectWorker } from "@codigos/lane-x/worker";
+const bridge = connectWorker(new Worker("worker.js"));
+const result = bridge.proxyComputed<number>("result", 0);
+
+// worker.ts
+import { createWorkerBridge } from "@codigos/lane-x/worker";
+createWorkerBridge((bridge) => { /* proxy inputs, expose results */ });
+```
+
+See [docs/bridge.md](docs/bridge.md).
+
+## Development
+
+```bash
+yarn install
+yarn test        # vitest, src/__tests__
+yarn typecheck   # tsc over src/
+yarn build       # tsup: index, react and worker entries (ESM + CJS + types)
+```
+
+## Documentation
+
+- [Getting started](docs/getting-started.md)
+- [Core API](docs/core-api.md)
+- [Scheduler](docs/scheduler.md)
+- [Lanes](docs/lanes.md)
+- [Scopes](docs/scopes.md)
+- [React hooks](docs/react-hooks.md)
+- [Bridge](docs/bridge.md)
+- [React Native](docs/react-native.md)
 
 ## License
 
 MIT
-
-## Usage Example Diagram
-<figure>
-  <img src="img/arch.jpg" alt="Lane-x Usage Diagrtam">
-</figure>

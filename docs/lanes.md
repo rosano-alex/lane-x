@@ -7,7 +7,7 @@ A lane buffers pulse writes in an override layer instead of touching the base gr
 Writes inside `lane.run()` go to an override layer; the base graph stays untouched until you call `commit()`. That's what makes speculative updates, optimistic UI, and interruptible transitions possible.
 
 ```ts
-import { forkLane } from "lane-x";
+import { forkLane } from "@codigos/lane-x";
 
 const count = new PulseNode(0);
 
@@ -49,7 +49,7 @@ const lane = forkLane("transition");
 Convenience function that creates a transition-priority lane, runs a function in it, and commits the result. This is the lane-x equivalent of React's `startTransition()`.
 
 ```ts
-import { transition } from "lane-x";
+import { transition } from "@codigos/lane-x";
 
 transition(() => {
   searchFilter.set("new query");
@@ -63,7 +63,7 @@ transition(() => {
 Runs a function in a lane without committing, returning the lane for inspection. Use this when you want to preview the results of a state change before deciding whether to keep or discard it.
 
 ```ts
-import { speculate } from "lane-x";
+import { speculate } from "@codigos/lane-x";
 
 const lane = speculate(() => {
   expensiveData.set(newData);
@@ -157,6 +157,12 @@ child.run(() => {
 
 // Parent still sees 10, child sees 20
 ```
+
+## Pulse Writes in Lanes
+
+Inside `lane.run()`, `pulse.set()` writes to the lane instead of the base value, and `pulse.get()` returns the lane's pending value. Nothing outside the lane sees the change until `commit()`. `abort()` discards it.
+
+Effects that depend on the pulse run after commit, not during the lane's writes. This is what `useLaneXTransition` relies on.
 
 ## Computed Nodes in Lanes
 

@@ -6,8 +6,6 @@ import {
   perform,
   onCleanup,
   ERROR,
-  DISPOSE,
-  TRANSACTION,
   defineEffect,
 } from "../scope";
 
@@ -131,7 +129,6 @@ describe("Scope", () => {
 
     it("cleanup errors are swallowed", () => {
       const scope = new Scope();
-      const cleanup1 = vi.fn();
       const cleanup2 = vi.fn();
       scope.onCleanup(() => {
         throw new Error("fail");

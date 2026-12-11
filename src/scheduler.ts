@@ -1,6 +1,11 @@
 import type { Node } from "./node";
 import { LaneTypes } from "./lanetypes";
 
+// Provided by every target (browsers, Node, Hermes). Declared here because
+// the core's TypeScript lib has no DOM or Node typings.
+declare function queueMicrotask(callback: () => void): void;
+declare const console: { error(...args: unknown[]): void };
+
 const MAX_ITERATIONS = 100;
 
 const LANE_ORDER: readonly number[] = [

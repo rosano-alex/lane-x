@@ -11,14 +11,11 @@
         "./src/index"
       ],
       "@codigos/lane-x/react": [
-        "./src/react/index"
+        "./src/react"
       ]
     },
     "allowUnreachableCode": false,
     "allowUnusedLabels": false,
-    "customConditions": [
-      "react-native-strict-api"
-    ],
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "jsx": "react-jsx",
@@ -26,7 +23,7 @@
       "ESNext"
     ],
     "module": "ESNext",
-    "moduleResolution": "bundler",
+    "moduleResolution": "node",
     "noEmit": true,
     "noFallthroughCasesInSwitch": true,
     "noImplicitReturns": true,
@@ -39,6 +36,7 @@
     "skipLibCheck": true,
     "strict": true,
     "target": "es2015",
-    "verbatimModuleSyntax": true
-  }
+  },
+  "include": ["src"],
+  "exclude": ["dist", "examples", "node_modules"]
 }

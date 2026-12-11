@@ -219,7 +219,6 @@ describe("convenience functions", () => {
   });
 
   it("speculate() returns uncommitted lane", () => {
-    const p = new PulseNode(0);
     const lane = speculate(() => {
     });
 

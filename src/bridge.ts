@@ -1,8 +1,6 @@
-/// <reference lib="webworker" />
 import { PulseNode } from "./pulse";
 import { ComputedNode } from "./computed";
 import { EffectNode } from "./effect";
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 
 export type BridgeMessage =
   | {
@@ -19,6 +17,19 @@ export type BridgeMessage =
   | { type: "dispose"; id: string }
   | { type: "ping"; timestamp: number }
   | { type: "pong"; timestamp: number };
+
+/**
+ * Minimal transport the bridge needs. A MessagePort fits this (see the
+ * worker entry point); so does any other channel, such as a native
+ * thread bridge on React Native.
+ */
+export interface BridgePort {
+  postMessage(message: BridgeMessage): void;
+  setListener(listener: (data: unknown) => void): void;
+  close?(): void;
+}
+
+type ProxyKind = "pulse" | "computed";
 
 /** Mirror of a pulse on the other side of the bridge. Writes wait for the remote to confirm. */
 export class RemotePulse<T> extends PulseNode<T> {
@@ -61,13 +72,11 @@ export class RemotePulse<T> extends PulseNode<T> {
 
 /** Mirror of a remote computed. Results arrive as messages and are stored in a local pulse. */
 export class RemoteComputed<T> {
-  private bridge: GraphBridge;
   readonly remoteId: string;
   readonly pulse: PulseNode<T>;
   connected = true;
 
-  constructor(bridge: GraphBridge, id: string, initialValue: T) {
-    this.bridge = bridge;
+  constructor(id: string, initialValue: T) {
     this.remoteId = id;
     this.pulse = new PulseNode(initialValue);
   }
@@ -86,9 +95,9 @@ export class RemoteComputed<T> {
   }
 }
 
-/** Keeps reactive nodes in sync across a MessagePort. */
+/** Keeps reactive nodes in sync across a BridgePort. */
 export class GraphBridge {
-  private port: MessagePort;
+  private port: BridgePort;
 
   private exposed: Map<
     string,
@@ -108,15 +117,17 @@ export class GraphBridge {
     string,
     {
       resolve: (proxy: RemotePulse<any> | RemoteComputed<any>) => void;
-      kind: "pulse" | "computed";
+      kind: ProxyKind;
     }[]
   > = new Map();
 
-  constructor(port: MessagePort) {
+  private pingWaiters: Map<number, ((elapsed: number) => void)[]> = new Map();
+
+  constructor(port: BridgePort) {
     this.port = port;
-    this.port.onmessage = (event: MessageEvent) => {
-      this.onMessage(event.data as BridgeMessage);
-    };
+    this.port.setListener((data) => {
+      this.onMessage(data as BridgeMessage);
+    });
   }
 
   expose(id: string, node: PulseNode<any> | ComputedNode<any>): void {
@@ -129,7 +140,7 @@ export class GraphBridge {
     }
 
     const isPulse = node instanceof PulseNode;
-    const kind: "pulse" | "computed" = isPulse ? "pulse" : "computed";
+    const kind: ProxyKind = isPulse ? "pulse" : "computed";
     const value = isPulse ? node.value : (node as ComputedNode<any>).get();
     let version = isPulse ? node.version : 0;
 
@@ -173,7 +184,7 @@ export class GraphBridge {
       return this.proxies.get(id) as RemoteComputed<T>;
     }
 
-    const proxy = new RemoteComputed<T>(this, id, defaultValue as T);
+    const proxy = new RemoteComputed<T>(id, defaultValue as T);
     this.proxies.set(id, proxy);
     this.send({ type: "subscribe", id });
     return proxy;
@@ -183,7 +194,7 @@ export class GraphBridge {
   awaitProxy<T>(id: string, kind: "computed"): Promise<RemoteComputed<T>>;
   awaitProxy<T>(
     id: string,
-    kind: "pulse" | "computed",
+    kind: ProxyKind,
   ): Promise<RemotePulse<T> | RemoteComputed<T>> {
     if (this.proxies.has(id)) {
       return Promise.resolve(this.proxies.get(id) as any);
@@ -210,42 +221,39 @@ export class GraphBridge {
 
   dispose(): void {
     if (!this.active) return;
-    this.active = false;
 
+    // Tell the remote about each exposed node first. Once active is false,
+    // send() would drop these messages.
     for (const [id, entry] of this.exposed) {
-      if (entry.effect) {
-        entry.effect.dispose();
-      }
+      entry.effect?.dispose();
       this.send({ type: "dispose", id });
     }
     this.exposed.clear();
+
+    this.active = false;
 
     for (const proxy of this.proxies.values()) {
       proxy._disconnect();
     }
     this.proxies.clear();
     this.pendingSubscriptions.clear();
+    this.pingWaiters.clear();
 
     try {
-      this.port.close();
+      this.port.close?.();
     } catch {
-      // already closed
+      // Already closed.
     }
   }
 
+  /** Round-trip time to the remote, in milliseconds. */
   ping(): Promise<number> {
-    const start = performance.now();
+    const start = now();
 
     return new Promise((resolve) => {
-      const onMessage = (event: MessageEvent) => {
-        const msg = event.data as BridgeMessage;
-        if (msg.type === "pong" && msg.timestamp === start) {
-          this.port.removeEventListener("message", onMessage);
-          resolve(performance.now() - start);
-        }
-      };
-
-      this.port.addEventListener("message", onMessage);
+      const waiters = this.pingWaiters.get(start) ?? [];
+      waiters.push(resolve);
+      this.pingWaiters.set(start, waiters);
       this.send({ type: "ping", timestamp: start });
     });
   }
@@ -261,7 +269,7 @@ export class GraphBridge {
           if (msg.kind === "pulse") {
             proxy = new RemotePulse(this, msg.id, msg.value);
           } else {
-            proxy = new RemoteComputed(this, msg.id, msg.value);
+            proxy = new RemoteComputed(msg.id, msg.value);
           }
           this.proxies.set(msg.id, proxy);
         } else {
@@ -332,28 +340,20 @@ export class GraphBridge {
       }
 
       case "pong": {
-        // handled by ping() promise listener
+        const waiters = this.pingWaiters.get(msg.timestamp);
+        if (waiters) {
+          this.pingWaiters.delete(msg.timestamp);
+          const elapsed = now() - msg.timestamp;
+          for (const resolve of waiters) resolve(elapsed);
+        }
         break;
       }
     }
   }
 }
 
-/** Call inside a worker. Waits for the port from connectWorker() and sets up the bridge. */
-export function createWorkerBridge(setup: (bridge: GraphBridge) => void): void {
-  const workerScope = globalThis as unknown as DedicatedWorkerGlobalScope;
-
-  workerScope.onmessage = (event: MessageEvent) => {
-    if (event.data && event.data.port instanceof MessagePort) {
-      const bridge = new GraphBridge(event.data.port);
-      setup(bridge);
-    }
-  };
-}
-
-/** Main-thread side: opens a MessageChannel, hands one port to the worker, and returns the bridge. */
-export function connectWorker(worker: Worker): GraphBridge {
-  const channel = new MessageChannel();
-  worker.postMessage({ port: channel.port2 }, [channel.port2]);
-  return new GraphBridge(channel.port1);
+// Works with or without the global `performance` object.
+function now(): number {
+  const perf = (globalThis as { performance?: { now(): number } }).performance;
+  return perf ? perf.now() : Date.now();
 }

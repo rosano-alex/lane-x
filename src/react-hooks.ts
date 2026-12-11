@@ -1,12 +1,18 @@
-import { ComputedNode } from "./computed";
-import { PulseNode } from "./pulse";
+import {
+  ComputedNode,
+  PulseNode,
+  EffectNode,
+  activeObserver,
+  setObserver,
+  createScope,
+  forkLane,
+  type Lane,
+  type Priority,
+  type Node,
+  type Scope,
+} from "@codigos/lane-x";
 import * as React from "react";
 import { useRef, useState, useEffect, useMemo, useCallback } from "react";
-import { EffectNode } from "./effect";
-import { activeObserver, setObserver } from "./context";
-import { Scope, createScope } from "./scope";
-import { forkLane, type Priority, Lane } from "./lane";
-import type { Node } from "./node";
 
 /** Reads a pulse and re-renders the component when it changes. */
 export function usePulse<T>(pulse: PulseNode<T>): T {
