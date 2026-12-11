@@ -1,6 +1,6 @@
 # Lane-X
 
-A minimal, fine-grained reactive runtime with priority-lane scheduling.
+## A minimal, high-performance fine-grained reactive runtime. Make your app insanely fast!
 
 Lane-X queues reactive work through four priority lanes (SYNC → USER → TRANSITION → BACKGROUND) and flushes them on a microtask. Updates land in a predictable order, and only the parts of the graph that depend on a changed value re-run. It is framework-agnostic: the core has no React or DOM dependency, and the React hooks are a separate entry point.
 
